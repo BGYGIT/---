@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Державний Адмін-Реєстр v10 | RolePlay Edition</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.0/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --bg: #000;
+            --surface: #121214;
+            --accent: #00c7be;
+            --text: #ffffff;
+            --dim: #8e8e93;
+            --border: rgba(255,255,255,0.1);
+            --danger: #ff453a;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; height: 100vh; overflow: hidden; }
+
+        nav {
+            height: 85px; background: rgba(0,0,0,0.95); backdrop-filter: blur(25px);
+            display: flex; align-items: center; justify-content: space-around;
+            border-top: 1px solid var(--border); position: fixed; bottom: 0; width: 100%; z-index: 1000;
+        }
+        .nav-link { 
+            display: flex; flex-direction: column; align-items: center; color: var(--dim); 
+            font-size: 9px; font-weight: 600; cursor: pointer; transition: 0.3s;
+        }
+        .nav-link.active { color: var(--accent); }
+
+        #main-scroll { height: 100vh; overflow-y: auto; padding-bottom: 120px; }
+        .container { padding: 20px; max-width: 600px; margin: 0 auto; }
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .tabs-header { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { 
+            flex: 1; padding: 10px; border-radius: 12px; background: #1c1c1e; 
+            color: var(--dim); border: none; font-weight: 700; font-size: 13px; cursor: pointer;
+        }
+        .tab-btn.active { background: var(--accent); color: #000; }
+
+        .card { background: var(--surface); border-radius: 24px; padding: 20px; border: 1px solid var(--border); margin-bottom: 12px; }
+        .input-group { margin-bottom: 12px; }
+        label { display: block; font-size: 10px; color: var(--dim); margin: 0 0 4px 8px; text-transform: uppercase; font-weight: 700; }
+        input, select, textarea { 
+            width: 100%; background: #1c1c1e; border: 1px solid var(--border); 
+            border-radius: 14px; padding: 14px; color: #fff; font-size: 15px; 
+        }
+        
+        .btn { width: 100%; padding: 16px; border-radius: 16px; border: none; font-weight: 800; cursor: pointer; }
+        .btn-main { background: var(--accent); color: #000; }
+
+        .official-doc { 
+            background: linear-gradient(165deg, #1c1c1e 0%, #000000 100%); 
+            border-radius: 24px; padding: 25px; border: 1px solid rgba(255,255,255,0.15);
+            position: relative; box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+        }
+        .doc-header { color: var(--accent); font-size: 10px; font-weight: 900; letter-spacing: 2px; margin-bottom: 15px; border-bottom: 1px solid var(--accent); padding-bottom: 5px; text-transform: uppercase; }
+        .doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .doc-item { margin-bottom: 8px; }
+        .doc-label { font-size: 8px; color: var(--dim); text-transform: uppercase; margin-bottom: 2px; }
+        .doc-val { font-size: 13px; font-weight: 700; color: #fff; line-height: 1.2; }
+        
+        .qr-sec { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.05); }
+        .code-display { font-family: monospace; font-size: 22px; font-weight: 900; color: var(--accent); letter-spacing: 5px; }
+
+        .full-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 2000; display: none; padding: 20px; overflow-y: auto; }
+        .full-modal.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div id="main-scroll">
+    <div class="container">
+        <section id="scr-docs" class="screen active">
+            <h1>Мої дані</h1>
+            <div class="tabs-header">
+                <button class="tab-btn active" onclick="switchDocTab('personal', this)">Особисті</button>
+                <button class="tab-btn" onclick="switchDocTab('fines', this)">Штрафи та Борги</button>
+            </div>
+            <div id="docs-content">
+                <div id="list-docs"></div>
+                <div id="list-fines-in-docs" style="display:none;"></div>
+            </div>
+        </section>
+
+        <section id="scr-gen-doc" class="screen">
+            <h1>Видача</h1>
+            <div class="card">
+                <label>Тип документа</label>
+                <select id="doc-type" onchange="generateForm()">
+                    <option value="ID">Паспорт (ID-картка)</option>
+                    <option value="DRIVE">Посвідчення водія (A, B, C)</option>
+                    <option value="BUS">Посвідчення водія автобусу (D)</option>
+                    <option value="BIRTH">Свідоцтво про народження</option>
+                    <option value="RESIDENCE">Свідоцтво про проживання</option>
+                    <option value="TECH">Техпаспорт Авто</option>
+                    <option value="TRUCK">Водій Фури / Маршрут</option>
+                    <option value="POLICE">Жетон Поліції</option>
+                    <option value="TCC">Військовий квиток</option>
+                    <option value="GUN">Дозвіл на зброю</option>
+                </select>
+                <div id="dynamic-fields" style="margin-top:20px;"></div>
+                <button class="btn btn-main" style="margin-top:20px;" onclick="saveDocument()">Видати документ</button>
+            </div>
+        </section>
+
+        <section id="scr-fine" class="screen">
+            <h1>Виписати штраф</h1>
+            <div class="card">
+                <input type="text" id="f-name" class="input-group" placeholder="ПІБ Порушника">
+                <input type="number" id="f-sum" class="input-group" placeholder="Сума (₴)">
+                <textarea id="f-desc" class="input-group" placeholder="Стаття КУпАП / Обставини"></textarea>
+                <button class="btn" style="background:var(--danger); color:#fff;" onclick="saveFine()">Оформити борг</button>
+            </div>
+        </section>
+
+        <section id="scr-search" class="screen">
+            <h1>Пошук</h1>
+            <input type="text" id="search-input" class="card" placeholder="0000" style="text-align:center; font-size:32px; letter-spacing:10px;">
+            <button class="btn btn-main" onclick="performSearch()">Перевірити Базу</button>
+            <div id="search-result"></div>
+        </section>
+    </div>
+</div>
+
+<nav>
+    <div class="nav-link active" onclick="tab('docs', this)"><i data-lucide="layers"></i>Документи</div>
+    <div class="nav-link" onclick="tab('gen-doc', this)"><i data-lucide="file-plus"></i>Видача</div>
+    <div class="nav-link" onclick="tab('fine', this)"><i data-lucide="alert-octagon"></i>Штрафи</div>
+    <div class="nav-link" onclick="tab('search', this)"><i data-lucide="search"></i>Пошук</div>
+</nav>
+
+<div id="modal-doc" class="full-modal">
+    <div style="display:flex; justify-content: space-between; margin-bottom:20px;">
+        <button class="btn" style="width:auto; background:#222; color:#fff;" onclick="closeModal()">Назад</button>
+        <button class="btn" style="width:auto; background:var(--accent); color:#000;" onclick="takeScreenshot()">PNG</button>
+    </div>
+    <div id="capture-zone"></div>
+    <button class="btn" style="background:var(--danger); color:#fff; margin-top:20px;" id="btn-delete">Анулювати</button>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('admin_db_v10')) || { docs: [], fines: [] };
+
+    const configs = {
+        ID: ["Прізвище", "Ім'я", "По батькові", "Дата народження", "Місце народження", "Стать", "Громадянство", "Номер документа", "УНЗР №", "РНОКПП (ІПН)", "Дата видачі", "Дійсний до", "Орган видачі"],
+        DRIVE: ["Прізвище", "Ім'я", "Категорії (A, B, C)", "Номер посвідчення", "Орган видачі", "Дійсний до"],
+        BUS: ["Водій (ПІБ)", "Категорія D", "Номер посвідчення", "Марка автобуса", "Маршрут №", "Ліцензія перевізника", "Дійсний до"],
+        BIRTH: ["Прізвище дитини", "Ім'я дитини", "По батькові", "Дата народження", "Мати (ПІБ)", "Батько (ПІБ)", "Місце реєстрації", "Актовий запис №"],
+        RESIDENCE: ["Прізвище", "Ім'я", "По батькові", "Адреса реєстрації", "Область/Місто", "Дата реєстрації", "Підстава (Власність/Оренда)"],
+        TECH: ["Власник", "Марка/Модель", "Держномер", "VIN-код", "Колір", "Рік випуску"],
+        TRUCK: ["Водій", "Модель тягача", "Держномер", "Звідки (Місто/Склад)", "Куди (Місто/Склад)", "Тип вантажу", "Вага (кг)", "Накладна №"],
+        POLICE: ["Прізвище", "Ім'я", "Звання", "Номер жетона", "Підрозділ"],
+        TCC: ["Прізвище", "Ім'я", "Звання", "ВОС", "ТЦК та СП"],
+        GUN: ["Власник", "Тип зброї", "Модель", "Серійний номер", "Термін дії"],
+        STUD: ["Прізвище", "Ім'я", "ВНЗ", "Факультет", "Квиток №"]
+    };
+
+    function switchDocTab(type, el) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+        if(type === 'personal') {
+            document.getElementById('list-docs').style.display = 'block';
+            document.getElementById('list-fines-in-docs').style.display = 'none';
+            renderDocs();
+        } else {
+            document.getElementById('list-docs').style.display = 'none';
+            document.getElementById('list-fines-in-docs').style.display = 'block';
+            renderFines();
+        }
+    }
+
+    function generateForm() {
+        const type = document.getElementById('doc-type').value;
+        const container = document.getElementById('dynamic-fields');
+        container.innerHTML = configs[type].map(field => `
+            <div class="input-group">
+                <label>${field}</label>
+                <input type="text" class="field-in" data-label="${field}">
+            </div>
+        `).join('');
+    }
+
+    function saveDocument() {
+        const type = document.getElementById('doc-type').value;
+        const inputs = document.querySelectorAll('.field-in');
+        let fields = {};
+        inputs.forEach(i => fields[i.dataset.label] = i.value);
+        const newDoc = { id: Date.now(), type: type, code: Math.floor(1000 + Math.random() * 9000), data: fields };
+        db.docs.push(newDoc);
+        sync(); alert("Документ офіційно зареєстровано!"); tab('docs', document.querySelector('.nav-link'));
+    }
+
+    function saveFine() {
+        const f = { id: Date.now(), name: document.getElementById('f-name').value, sum: document.getElementById('f-sum').value, desc: document.getElementById('f-desc').value, date: new Date().toLocaleDateString() };
+        db.fines.push(f); sync(); alert("Штраф додано до реєстру!");
+    }
+
+    function renderDocs() {
+        const root = document.getElementById('list-docs');
+        root.innerHTML = db.docs.map(d => `
+            <div class="card" onclick="openFullDoc(${d.id})">
+                <div style="color:var(--accent); font-size:10px; font-weight:900;">${d.type}</div>
+                <div style="font-size:18px; font-weight:800;">${Object.values(d.data)[0]} ${Object.values(d.data)[1]}</div>
+                <div style="font-size:11px; opacity:0.5;">КОД: ${d.code}</div>
+            </div>
+        `).join('') || '<p style="text-align:center; opacity:0.3; margin-top:50px;">База документів порожня</p>';
+    }
+
+    function renderFines() {
+        const root = document.getElementById('list-fines-in-docs');
+        root.innerHTML = db.fines.map(f => `
+            <div class="card" style="border-left: 4px solid var(--danger);">
+                <div style="display:flex; justify-content:space-between;">
+                    <div style="font-size:10px; color:var(--danger); font-weight:900;">АКТИВНИЙ ШТРАФ</div>
+                    <div style="font-size:10px; opacity:0.4;">${f.date}</div>
+                </div>
+                <div style="font-size:22px; font-weight:900; margin: 5px 0;">${f.sum} ₴</div>
+                <div style="font-size:14px; font-weight:700;">${f.name}</div>
+                <div style="font-size:11px; opacity:0.6; margin-top:5px;">${f.desc}</div>
+                <button onclick="deleteFine(${f.id})" style="background:none; border:none; color:var(--danger); font-size:10px; margin-top:10px; cursor:pointer;">Погасити/Видалити</button>
+            </div>
+        `).join('') || '<p style="text-align:center; opacity:0.3; margin-top:50px;">Боргів не знайдено</p>';
+    }
+
+    function deleteFine(id) {
+        db.fines = db.fines.filter(f => f.id !== id);
+        sync(); renderFines();
+    }
+
+    function openFullDoc(id) {
+        const doc = db.docs.find(x => x.id === id);
+        const zone = document.getElementById('capture-zone');
+        let html = '';
+        for(let key in doc.data) { html += `<div class="doc-item"><div class="doc-label">${key}</div><div class="doc-val">${doc.data[key]}</div></div>`; }
+        zone.innerHTML = `<div class="official-doc"><div class="doc-header">${doc.type} / ROLEPLAY GOVERNMENT</div><div class="doc-grid">${html}</div><div class="qr-sec"><img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${doc.code}" style="border:4px solid #fff; border-radius:10px; width:70px;"><div class="code-display">${doc.code}</div></div></div>`;
+        document.getElementById('btn-delete').onclick = () => { db.docs = db.docs.filter(x => x.id !== id); sync(); closeModal(); renderDocs(); };
+        document.getElementById('modal-doc').classList.add('active');
+    }
+
+    function performSearch() {
+        const val = document.getElementById('search-input').value;
+        const found = db.docs.find(x => x.code == val);
+        if(found) openFullDoc(found.id); else alert("Об'єкт не знайдено в базі даних");
+    }
+
+    async function takeScreenshot() {
+        const canvas = await html2canvas(document.getElementById('capture-zone'), { backgroundColor: '#000', scale: 2 });
+        const a = document.createElement('a'); a.download = `rp_document_${Date.now()}.png`; a.href = canvas.toDataURL(); a.click();
+    }
+
+    function sync() { localStorage.setItem('admin_db_v10', JSON.stringify(db)); }
+    function tab(id, el) {
+        document.querySelectorAll('.screen, .nav-link').forEach(x => x.classList.remove('active'));
+        document.getElementById('scr-' + id).classList.add('active');
+        el.classList.add('active');
+        if(id === 'docs') renderDocs();
+        lucide.createIcons();
+    }
+    function closeModal() { document.getElementById('modal-doc').classList.remove('active'); }
+    window.onload = () => { generateForm(); renderDocs(); lucide.createIcons(); };
+</script>
+</body>
+</html>
